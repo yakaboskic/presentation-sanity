@@ -207,7 +207,7 @@ Inline in the post, playing when scrolled into view and pausing when scrolled ou
 The idea in one picture: <ManimFigure scene="one_source" caption="One source, every printout." />
 ```
 
-Both read `public/manim/one_source.webm` plus the last-frame poster `build-manim` extracts, so the finished frame shows wherever video can't play (first paint, PDF and PPTX export, print).
+Both read `public/manim/one_source.webm` plus the last-frame poster `build-manim` extracts, so the finished frame shows wherever video can't play (first paint, PDF and PPTX export, print). The poster is the video's final frame, so end a scene on what it should leave on screen.
 
 > [!TIP]
 > Keep a component tag off the *start* of a line. markdown-it reads a line beginning with `<Tag` as an HTML block and closes the paragraph around it; `check` warns when it finds one.

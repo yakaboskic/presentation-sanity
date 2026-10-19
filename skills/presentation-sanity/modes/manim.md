@@ -36,5 +36,7 @@ isn't installed, the project was synced with `--no-default-groups`. Run
 
 Deploys don't render: the GitHub Pages workflow ships what's in
 `public/manim/`. After a scene changes, commit the new `.webm` and
-`.poster.png` along with the `.py`. If `.gitignore` still lists
+`.poster.png` along with the `.py`. A `.poster.png` can also change with no
+scene edit: after an upgrade that changes how posters are taken, `build-manim`
+re-extracts them. Commit those too. If `.gitignore` still lists
 `public/manim/`, `pages init` points that out. Ask before changing it.
