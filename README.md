@@ -113,7 +113,7 @@ my-talks/
     └── lab-meeting/slides.md     # id lab-meeting
 ```
 
-- **Outputs** come from the files a presentation has: `slides` for `slides.md`, `blog` for `blog.md`. Each builds to `site/<id>/<output>/`, and `site/index.html`, refreshed on every build, lists them grouped by folder.
+- **Outputs** come from the files a presentation has: `slides` for `slides.md`, `blog` for `blog.md`. Each builds to `site/<id>/<output>/`, and `site/index.html`, refreshed on every build, lists them grouped by folder. A deck's folder is emptied before it builds, so old bundles don't pile up in a committed `site/` (Vite still says that folder "will not be emptied"; the build already did it).
 - **A presentation's `manifest.yaml`** may only hold `metadata` (title, date, venue, authors, `from`) and `outputs` overrides (`blog: false` opts out). Variables, scenes, figures, bibliography and math are project-wide, so they never fork: when a number changes, add a new key and point the new version at it.
 - **`new <id> [--from <id>] [--title T]`** creates a presentation, or copies one (skipping exports and Slidev's scratch state), retitles it, and records `from:` in its manifest.
 - **`--base`** is the deploy prefix for all of `site/`: decks build with a relative `./`, blogs with `<prefix><id>/<output>/`.

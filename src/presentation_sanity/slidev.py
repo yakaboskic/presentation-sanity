@@ -13,6 +13,7 @@ the root package.json — see `check_shared_addon`).
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -83,6 +84,30 @@ def check_shared_addon(manifest: Manifest) -> None:
         )
 
 
+def empty_out_dir(manifest: Manifest, output: Output, out: Path) -> bool:
+    """Empty a deck's build folder before Slidev writes into it.
+
+    Vite empties `outDir` only when it sits inside the deck's folder. A project
+    deck builds from presentations/<id>/ into site/<id>/slides/, outside it, so
+    every rebuild left the previous hashed bundles behind. Like Vite this keeps
+    `.git`, and it leaves alone a folder outside the subject root, the root
+    itself, or one that holds the deck's entry. Returns True if it emptied.
+    """
+    out = out.resolve()
+    root = manifest.root.resolve()
+    entry = (root / output.entry).resolve()
+    if not out.is_dir() or root not in out.parents or out in entry.parents:
+        return False
+    for child in out.iterdir():
+        if child.name == ".git":
+            continue
+        if child.is_dir() and not child.is_symlink():
+            shutil.rmtree(child)
+        else:
+            child.unlink()
+    return True
+
+
 def _prepare(manifest: Manifest, output: Output) -> Path:
     root = manifest.root
     _check_npx()
@@ -108,6 +133,9 @@ def build(
     root = _prepare(manifest, output)
     # Slidev resolves --out against the deck's folder, not the cwd.
     out = str((root / output.out).resolve())
+    # Vite may still warn that outDir "will not be emptied": this line says it was.
+    if empty_out_dir(manifest, output, Path(out)):
+        print(f"  emptied {os.path.relpath(out, root)}/ for a clean build", flush=True)
     cmd = ["npx", "slidev", "build", output.entry, "--out", out]
     effective_base = base if base is not None else output.extra.get("base")
     if effective_base is not None:
