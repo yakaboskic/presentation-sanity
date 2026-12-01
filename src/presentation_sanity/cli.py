@@ -542,6 +542,38 @@ def cmd_skills(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_update(args: argparse.Namespace) -> int:
+    """Bring this project up to the release that is running."""
+    from . import init_project as ip
+    from . import update as up
+
+    root = find_project_root(Path(args.root)) or Path(args.root).resolve()
+    try:
+        report = up.update_project(
+            root, lock=not args.no_lock, shared=args.shared, dry_run=args.dry_run
+        )
+    except (up.UpdateError, ip.InitError) as e:
+        print(f"  error: {e}", file=sys.stderr)
+        return 1
+    if args.dry_run:
+        print("  (dry run: nothing was written)")
+    print(f"  update {report.root.name} → {up.TOOL} v{report.version}")
+    print(f"    pyproject.toml   {report.pin}")
+    if report.skill_dirs:
+        print(f"    agent skill      {', '.join(report.skill_dirs)} ({report.skill_files} file(s) refreshed)")
+    for label, files in (("shared/ added", report.added), ("shared/ replaced", report.replaced)):
+        if files:
+            print(f"    {label:<16} {', '.join(files)}")
+    print(f"    uv.lock          {report.lock}")
+    for note in report.notes:
+        print(f"    note: {note}")
+    if report.pin_changed and not report.failed:
+        print("\n  next:")
+        print("    uv sync                # install the new release")
+        print(f"    what changed: {up.RELEASES}")
+    return 1 if report.failed else 0
+
+
 def cmd_pages_init(args: argparse.Namespace) -> int:
     """Write the GitHub Pages workflow into a project."""
     from . import pages
@@ -814,6 +846,25 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_skills.add_argument("--force", action="store_true", help="Overwrite a skill you've edited")
     p_skills.set_defaults(func=cmd_skills)
+
+    p_update = sub.add_parser(
+        "update",
+        parents=[common_root],
+        help="Bring this project up to this release: the pin, the lock, the skill, the shared Vue layer",
+        description=(
+            "Move the presentation-sanity pin in pyproject.toml to the version that is "
+            "running, re-resolve uv.lock, refresh the agent skill wherever it is "
+            "installed, and add the files this release's shared/ Vue layer has that "
+            "the project lacks. Files in shared/ that differ from the template are "
+            "listed, and replaced only with --shared. Run the newest release to "
+            "update to it: `uvx presentation-sanity@latest update`."
+        ),
+    )
+    p_update.add_argument("--shared", action="store_true",
+                          help="Also take the template's version of every shared/ file that differs")
+    p_update.add_argument("--no-lock", action="store_true", help="Don't run `uv lock`")
+    p_update.add_argument("--dry-run", action="store_true", help="Say what would change; write nothing")
+    p_update.set_defaults(func=cmd_update)
 
     p_pages = sub.add_parser("pages", help="Deploy to GitHub Pages")
     pages_sub = p_pages.add_subparsers(dest="pages_command", required=True)

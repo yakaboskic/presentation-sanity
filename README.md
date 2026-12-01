@@ -222,7 +222,7 @@ Components read `manifest.yaml` at build time, so with imports or tables present
 <details>
 <summary><b>A project made before v0.5.0</b></summary>
 
-The Vue layer in `shared/` belongs to the project, so an older one can't see imports until three files are brought over from the [current template](https://github.com/yakaboskic/presentation-sanity-template/tree/main/shared): `shared/vite.config.ts` (the alias that points decks at the resolved manifest), `shared/components/FigureImage.vue` (takes the extension from the manifest) and `shared/components/DataTable.vue` (new). `ProvenancePanel.vue` adds the "imported from" line. `check` and every deck command say so when the alias is missing, instead of building slides that show `??key??`.
+The Vue layer in `shared/` belongs to the project, so an older one can't see imports until it is brought up to date: `uvx presentation-sanity@latest update --shared` ([Update a project](#update-a-project)). It adds `shared/components/DataTable.vue` and takes the template's `shared/vite.config.ts` (the alias that points decks at the resolved manifest), `FigureImage.vue` (takes the extension from the manifest) and `ProvenancePanel.vue` (the "imported from" line). Without `--shared`, only the missing file is added and the rest are listed. `check` and every deck command say so when the alias is missing, instead of building slides that show `??key??`.
 
 </details>
 
@@ -348,6 +348,22 @@ Then turn Pages on (Settings → Pages → Source: **GitHub Actions**, or `gh ap
 - **Options:** `--branch` (default `main`), `--only-repo OWNER/NAME` (forks and template copies skip the job), `--force` to regenerate.
 - **Any static host works.** Decks use hash routing and blogs build real `.html` routes, so `site/` works on S3, R2 or Netlify with no rewrite rules. Slidev takes a relative base and works under any prefix; VitePress needs an absolute one, which `--base` sets for every blog: `presentation-sanity build --base /my-talks/` puts kickoff/v2's post at `/my-talks/kickoff/v2/blog/`.
 
+## Update a project
+
+```bash
+uvx presentation-sanity@latest update      # from anywhere inside the project
+uv sync
+```
+
+`update` brings a project up to the release that is running, so `@latest` updates to the newest one:
+
+- **The pin** in `pyproject.toml` moves to that release. It never moves down.
+- **`uv.lock`** is re-resolved (in a uv workspace, the workspace's one lock).
+- **The agent skill** is refreshed wherever it is installed: in the project, or at the root of the repository around it.
+- **The shared Vue layer.** `shared/` comes from the template but belongs to the project, and a release sometimes needs a newer one. Files the template has and the project lacks are added. Files that differ are listed and left alone, because the difference may be your own edit; `update --shared` takes the template's version of each (review with `git diff`).
+
+Presentations, `manifest.yaml`, `public/` and `package.json` are not touched, and a Pages workflow written by an older `pages init` is pointed out rather than rewritten. `--dry-run` says what would change. Read the [release notes](https://github.com/yakaboskic/presentation-sanity/releases) for anything a release asks of you.
+
 ## Agent skill
 
 `init` installs a skill for coding agents into `.claude/skills/presentation-sanity/` (Claude Code: `/presentation-sanity [mode]`) and `.agents/skills/presentation-sanity/` (other agents). Ask for the work instead of looking up flags:
@@ -365,7 +381,7 @@ The other modes: `init`, `figures`, `variables`, `cite`, `export` and `check`.
 - **It finds the project** from its sentinel files (`manifest.yaml` next to `presentations/`, or a `package.json` depending on `psanity-shared`).
 - **It checks the version.** When `presentation-sanity --version` differs from the version it was written for, it trusts `--help` over its own text.
 
-The wheel carries the skill; `presentation-sanity skills [--force]` refreshes it after an upgrade. The repo is also a Claude Code plugin (`.claude-plugin/plugin.json`).
+The wheel carries the skill; [`update`](#update-a-project) refreshes it with each release, and `presentation-sanity skills [--force]` installs or restores it on its own. The repo is also a Claude Code plugin (`.claude-plugin/plugin.json`).
 
 ## System dependencies
 

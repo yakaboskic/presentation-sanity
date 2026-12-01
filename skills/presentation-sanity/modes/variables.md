@@ -42,8 +42,10 @@ A data table of this project's own goes under `tables:` (`source:` a csv, tsv
 or markdown file) and renders with `<DataTable table="key" />`.
 
 If a command says `shared/vite.config.ts` doesn't point decks at the resolved
-manifest, the project's Vue layer predates imports: follow "A project made
-before v0.5.0" in the presentation-sanity README.
+manifest, the project's Vue layer predates imports:
+`uvx presentation-sanity@latest update --shared` brings it up to date (it
+replaces `shared/` files that differ from the template, so ask first if the
+project's components were customized).
 
 ## Rules
 

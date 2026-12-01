@@ -55,7 +55,12 @@ This skill was written for the version in `metadata.version` above. If the
 CLI reports a different version, **the CLI wins**: before you rely on a flag
 or command named here, read `uv run presentation-sanity <command> --help`.
 Then suggest `uv run presentation-sanity skills --force` to bring this skill
-up to date with the installed tool.
+up to date with the installed tool. To move the project itself to the newest
+release (the pin in `pyproject.toml`, `uv.lock`, this skill and the files the
+`shared/` Vue layer lacks): `uvx presentation-sanity@latest update`, then
+`uv sync`. It lists `shared/` files that differ from the template and leaves
+them; `--shared` replaces them, so ask before using it on a project whose
+components were customized.
 
 If `uv run` can't find the tool, the project isn't installed yet: run
 `uv sync` (and `npm install`) first, as in `init` mode.
