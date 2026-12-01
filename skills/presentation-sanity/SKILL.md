@@ -12,7 +12,7 @@ argument-hint: "[init | new | slides | blog | manim | figures | variables | cite
 user-invocable: true
 license: MIT
 metadata:
-  version: "0.4.4"
+  version: "0.5.0"
   family: sanitism
 ---
 
@@ -35,6 +35,10 @@ Walk up from the current directory to the nearest folder that has either
 Call that folder `ROOT`. Run every command from `ROOT` and resolve every path
 in the mode files against it, never against the shell's starting directory.
 
+- Neither found walking up, but the current folder has a `present/` that
+  matches (next to `docs/` and `shared/`): a joint
+  [sanitism](https://sanitism.dev) repository. `ROOT` is `present/`, and the
+  repository root is not a project: read its `AGENTS.md`, and don't `init`.
 - Neither found: there's no project yet. Use `init` mode.
 - `manifest.yaml` with no `presentations/`: an older single-deck repo. `build`,
   `dev` and `export` still work, but `new` doesn't. Point the user at "Moving a

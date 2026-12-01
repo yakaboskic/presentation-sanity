@@ -1,3 +1,3 @@
 """presentation-sanity: build slides and blogs from a single manifest."""
 
-__version__ = "0.4.4"
+__version__ = "0.5.0"
