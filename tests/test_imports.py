@@ -109,6 +109,12 @@ def test_sync_copies_imported_figures_where_both_engines_look(talks: Path, tree:
     (tree / "shared/figures/study_design/study_design.svg").write_text("<svg/>")
     resolved.sync(load_project(talks).manifest)
     assert (figures / "study_design.svg").read_text() == "<svg/>"
+    # When the best format changes, the old copy goes: one file per figure.
+    (tree / "shared/figures/study_design/study_design.svg").unlink()
+    m = load_project(talks).manifest
+    resolved.sync(m)
+    assert sorted(p.name for p in figures.glob("study_design.*")) == ["study_design.png"]
+    assert resolved.resolved_dict(m)["figures"]["study_design"]["format"] == "png"
 
 
 def test_a_changed_shared_value_reaches_the_resolved_manifest(talks: Path, tree: Path):

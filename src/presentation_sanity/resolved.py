@@ -125,6 +125,14 @@ def copy_imported_figures(manifest: Manifest) -> list[Path]:
     for key in manifest.imported_figures:
         src = imported_figure_file(manifest, key)
         dest = dest_dir / f"{key}{src.suffix.lower()}"
+        # A copy in another format is left over from before the source changed
+        # (its .svg was removed, say). Drop it, so public/ holds one file per
+        # imported figure: the one the manifest names.
+        for ext in WEB_FIGURE_EXTS:
+            stale = dest_dir / f"{key}.{ext}"
+            if stale != dest and stale.is_file():
+                stale.unlink()
+                changed.append(stale)
         if dest.is_file() and dest.read_bytes() == src.read_bytes():
             continue
         dest_dir.mkdir(parents=True, exist_ok=True)
