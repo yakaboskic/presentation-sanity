@@ -1,7 +1,24 @@
-# figures: Excalidraw diagrams
+# figures: Excalidraw diagrams, and figures from elsewhere
 
 An `.excalidraw` source exports to `public/figures/<key>.<format>`. Every deck
 and post embeds the same image with `<FigureImage figure="<key>" />`.
+
+## A figure the paper (or a shared folder) already has
+
+Don't redraw or copy it. Import it in ROOT `manifest.yaml`:
+
+```yaml
+imports:
+  - from: ../shared                 # or ../docs/src/manuscript
+    figures: [study_design]
+```
+
+Then `<FigureImage figure="study_design" />`. Every build copies its best web
+format (svg, then png, jpg, gif, webp) to `public/figures/study_design.<ext>`,
+with or without `--skip-figures`, and the component takes the extension from
+the manifest. A figure that only exists as a PDF can't go on a slide: ask for
+a `.png` or `.svg` next to it where it is declared. See `variables` mode for
+the rest of `imports:`.
 
 ## Add a figure
 

@@ -10,9 +10,14 @@ uv run presentation-sanity check [<id>…]
 ```
 
 It reads every presentation's documents and confirms that each
-`<DataValue var>`, manim `scene` (`layout: manim` or `<ManimFigure>`),
-`<FigureImage figure>` and `\cite` key is declared, and that each scene and
-figure has been rendered into `public/`. It exits non-zero on a missing
+`<DataValue var>`, `<DataTable table>`, manim `scene` (`layout: manim` or
+`<ManimFigure>`), `<FigureImage figure>` and `\cite` key is declared in the
+manifest or brought in by its `imports:`, and that each scene and figure has
+been rendered into `public/`. A broken import (a missing folder or name, a
+name defined twice) stops it with the reason. If it says `shared/` can't see
+imports, the project's Vue layer is older than the feature:
+`uvx presentation-sanity@latest update --shared` (ask first if the project's
+components were customized). It exits non-zero on a missing
 reference. It also warns when a `<DataValue>` or `<FigureImage>` starts a line
 inside a paragraph (ground rule 6). Fix what it reports. Don't silence it.
 

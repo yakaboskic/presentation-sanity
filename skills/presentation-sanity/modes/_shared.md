@@ -75,11 +75,12 @@ table when they disagree.
 | `dev ID:slides` / `dev ID:blog` | hot-reload server (deck :3030, blog :5173); `ID` alone only if it has one output |
 | `build [ID…] [--skip-manim] [--base /prefix/]` | figures → manim → outputs → `site/` |
 | `build-manim [--force]` / `build-figures [--force]` | render only the stale scenes / figures |
-| `check [ID…]` | every variable, scene, figure and citation a document uses exists |
+| `check [ID…]` | every variable, table, scene, figure and citation a document uses exists (local or imported) |
 | `preview [ID]` | serve `site/` at :8000 (`file://` won't load) |
 | `export pdf ID` / `export-pptx ID` | → `presentations/ID/exports/` |
 | `scaffold ID` | regenerate a blog's VitePress config without building |
 | `skills [--force]` | reinstall this skill from the installed tool |
+| `update [--shared] [--dry-run]` | move the project to the running release: pin, `uv.lock`, this skill, files `shared/` lacks. Run as `uvx presentation-sanity@latest update` for the newest |
 | `pages init` | write the GitHub Pages workflow |
 
 Dev servers and `preview` run until stopped. Start them in the background, or

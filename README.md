@@ -59,10 +59,11 @@ Click any number in either output and a provenance panel slides in: its inputs, 
 |---|---|---|
 | `presentation-sanity dev kickoff:slides` | `slidev` with hot reload | Write the deck (`kickoff:blog` for the post). |
 | `presentation-sanity build [TARGET]` | figures, then manim scenes (both cached), then every output | Build everything, or one presentation or output. |
-| `presentation-sanity check` | every `<DataValue>`, scene, figure and `\cite` resolved | Before you call it done. |
+| `presentation-sanity check` | every `<DataValue>`, `<DataTable>`, scene, figure and `\cite` resolved | Before you call it done. |
 | `presentation-sanity new kickoff/v2 --from kickoff/v1` | a copied presentation, with its lineage recorded | The next version of a talk. |
 | `presentation-sanity export-pptx kickoff` | PPTX with embedded, playable manim | PowerPoint that isn't just images. |
 | `presentation-sanity pages init` | `.github/workflows/pages.yml` | Publish ([below](#deploy-to-github-pages)). |
+| `uvx presentation-sanity@latest update` | the pin, `uv.lock`, the agent skill, missing `shared/` files | Move the project to the newest release ([below](#update-a-project)). |
 
 <details>
 <summary><b>Every command</b></summary>
@@ -84,8 +85,9 @@ Verbs take an optional **target**: a presentation id (its path under `presentati
 | `presentation-sanity preview` | `python http.server` on `site/` | Smoke-test the static build (browsers won't load `file://`). |
 | `presentation-sanity export pdf` | `slidev export` | A PDF of the deck. |
 | `presentation-sanity export-pptx` | PPTX with **embedded, playable** manim video | PowerPoint that isn't just images. |
-| `presentation-sanity check` | Resolve every `<DataValue>`, scene, figure and `\cite`; warn about unrendered scenes and figures, and components that start a line | Before you call it done. |
+| `presentation-sanity check` | Resolve every `<DataValue>`, `<DataTable>`, scene, figure and `\cite`, including what `imports:` brings in; warn about unrendered scenes and figures, and components that start a line | Before you call it done. |
 | `presentation-sanity skills` | (Re)install the agent skill into `.claude/skills/` and `.agents/skills/` | After upgrading the tool. |
+| `presentation-sanity update` | Move the pin, re-resolve `uv.lock`, refresh the agent skill, add files `shared/` lacks (`--shared` also replaces the ones that differ) | Bring the project up to the release that is running; `uvx presentation-sanity@latest update` for the newest ([below](#update-a-project)). |
 | `presentation-sanity pages init` | Write `.github/workflows/pages.yml` | Deploy to GitHub Pages. |
 
 `build` degrades gracefully without manim: it logs a clear message and uses the pre-rendered videos already in `public/manim/`. The same goes for figures: export uses [`excalidraw-brute-export-cli`](https://github.com/realazthat/excalidraw-brute-export-cli) via `npx` (first run: `npx playwright install firefox`), and `build` skips it when it isn't installed. So a deploy never needs cairo, pango or a headless browser, as long as the rendered files are committed.
