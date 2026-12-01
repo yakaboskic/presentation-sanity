@@ -1,0 +1,23 @@
+metadata:
+  title: "Talks that import"
+  authors:
+    - name: "Ada"
+
+imports:
+  - from: ../shared
+    variables: [cohort_size, effect_size]
+    figures: [study_design]
+    tables: [cohort]
+  - from: ../paper/src/manuscript     # a document-sanity document
+    variables: {paper_n: LOCAL_N}
+    figures: [local_fig]
+
+variables:
+  talk_count:
+    value: 3
+    description: "Talks given this year"
+
+figures:
+  pipeline:                      # drawn here, exported to public/figures/pipeline.png
+    source: "figures/pipeline.excalidraw"
+    format: png

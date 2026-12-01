@@ -22,6 +22,14 @@ from typing import Any
 
 import yaml
 
+from .imports import (
+    ImportedFigure,
+    ImportsError,
+    TABLE_FORMATS,
+    normalize_provenance,
+    resolve_imports,
+)
+
 # Engine inferred from the output key when `engine:` is omitted. Keeps the
 # common two-output manifest terse without making the field magic elsewhere.
 DEFAULT_ENGINE_BY_KEY = {
@@ -54,7 +62,9 @@ BUILTIN_PROJECT_OUTPUTS: dict[str, dict[str, Any]] = {
 # Shared inputs belong to the project; a presentation's manifest.yaml may only
 # describe itself and tune its outputs.
 PRESENTATION_KEYS = ("metadata", "outputs")
-PROJECT_ONLY_KEYS = ("variables", "scenes", "figures", "bibliography", "math")
+PROJECT_ONLY_KEYS = (
+    "variables", "scenes", "figures", "tables", "imports", "bibliography", "math",
+)
 
 
 def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
@@ -80,6 +90,9 @@ class Variable:
     data: list[str] | None = None  # multi-input list (overrides `source` in graph)
     command: str | None = None
     updated: str | None = None
+    # Set on an imported variable: the manifest that defines it, relative to
+    # this project's root (e.g. `../shared/manifest.yaml`).
+    origin: str | None = None
 
     @classmethod
     def from_raw(cls, key: str, raw: Any) -> "Variable":
@@ -87,24 +100,37 @@ class Variable:
             # Shorthand: `KEY: 1234` — bare value, no provenance.
             return cls(key=key, value=raw)
         data = raw.get("data")
-        if data is not None and not isinstance(data, list):
+        nested = raw.get("provenance")
+        if data is None and isinstance(nested, dict):
+            data = nested.get("data")
+        if data is not None and not isinstance(data, (list, str)):
             raise ManifestError(
                 f"variable {key!r}: `data` must be a list of strings"
             )
+        # Provenance flat next to `value`, or nested under `provenance:` the
+        # way document-sanity writes it. One shape feeds both tools.
+        return cls.from_parts(key, raw.get("value"), raw.get("format"), normalize_provenance(raw))
+
+    @classmethod
+    def from_parts(
+        cls, key: str, value: Any, fmt: Any, provenance: dict[str, Any],
+        origin: str | None = None,
+    ) -> "Variable":
         return cls(
             key=key,
-            value=raw.get("value"),
-            format=raw.get("format"),
-            description=raw.get("description"),
-            source=raw.get("source"),
-            data=data,
-            command=raw.get("command"),
-            updated=raw.get("updated"),
+            value=value,
+            format=fmt,
+            description=provenance.get("description"),
+            source=provenance.get("source"),
+            data=provenance.get("data"),
+            command=provenance.get("command"),
+            updated=provenance.get("updated"),
+            origin=origin,
         )
 
     def to_json_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {"value": self.value}
-        for k in ("format", "description", "source", "data", "command", "updated"):
+        for k in ("format", "description", "source", "data", "command", "updated", "origin"):
             v = getattr(self, k)
             if v is not None:
                 out[k] = v
@@ -166,6 +192,31 @@ class Figure:
             dark=bool(raw.get("dark", False)),
             embed_scene=bool(raw.get("embed_scene", False)),
         )
+
+
+@dataclass
+class Table:
+    """One entry under `tables:` — a data file shown with `<DataTable table="…" />`.
+
+    `source` is a csv, tsv or markdown pipe table, relative to the manifest
+    that declares it (this one, or the one it is imported from). The rows are
+    read at build time and handed to the component, so a deck and a document
+    that import the same table show the same cells.
+    """
+
+    key: str
+    source: Path
+    format: str = "csv"          # csv | tsv | markdown
+    provenance: dict[str, Any] = field(default_factory=dict)
+    origin: str | None = None
+
+    @classmethod
+    def from_raw(cls, key: str, raw: Any, root: Path) -> "Table":
+        if not isinstance(raw, dict) or not raw.get("source"):
+            raise ManifestError(f"table {key!r} missing required 'source' field")
+        source = (root / str(raw["source"])).resolve()
+        fmt = str(raw.get("format") or TABLE_FORMATS.get(source.suffix.lower(), "csv")).lower()
+        return cls(key=key, source=source, format=fmt, provenance=normalize_provenance(raw))
 
 
 # Top-level display environments a writer may reasonably start a line with.
@@ -371,6 +422,15 @@ class Manifest:
     variables: dict[str, Variable] = field(default_factory=dict)
     scenes: dict[str, Scene] = field(default_factory=dict)
     figures: dict[str, Figure] = field(default_factory=dict)
+    tables: dict[str, Table] = field(default_factory=dict)
+    # Figures taken from another manifest (`imports:`): finished files, copied
+    # into public/figures/ rather than exported from an Excalidraw source.
+    imported_figures: dict[str, ImportedFigure] = field(default_factory=dict)
+    # Every manifest `imports:` read, and whether the manifest has an
+    # `imports:` block at all (see resolved.py).
+    import_sources: list[Path] = field(default_factory=list)
+    has_imports: bool = False
+    raw: dict[str, Any] = field(default_factory=dict)
     outputs: dict[str, Output] = field(default_factory=dict)
     math: MathConfig = field(default_factory=lambda: MathConfig())
     bibliography: BibliographyConfig = field(
@@ -459,11 +519,49 @@ def load_manifest(root: Path) -> Manifest:
                 file=sys.stderr,
             )
 
+    tables = {
+        str(key): Table.from_raw(str(key), val, root)
+        for key, val in (raw.get("tables") or {}).items()
+    }
+    for table in tables.values():
+        if not table.source.is_file():
+            raise ManifestError(f"table {table.key!r}: source {table.source} not found")
+
     outputs_raw = raw.get("outputs")
     if outputs_raw is not None and not isinstance(outputs_raw, dict):
         raise ManifestError("`outputs:` must be a mapping of name → config")
 
     project_mode = (root / PRESENTATIONS_DIR).is_dir()
+
+    # Imports resolve or the command stops; nothing degrades to `??key??`.
+    imported_figures: dict[str, ImportedFigure] = {}
+    import_sources: list[Path] = []
+    if raw.get("imports"):
+        try:
+            imported = resolve_imports(
+                path, raw,
+                local={"variables": set(variables), "figures": set(figures), "tables": set(tables)},
+            )
+        except ImportsError as e:
+            raise ManifestError(str(e)) from e
+        for name, v in imported.variables.items():
+            variables[name] = Variable.from_parts(name, v.value, v.format, v.provenance, v.origin)
+        for name, t in imported.tables.items():
+            tables[name] = Table(name, t.source, t.format, t.provenance, t.origin)
+        imported_figures = imported.figures
+        import_sources = imported.sources
+    if (raw.get("imports") or tables) and not project_mode:
+        raise ManifestError(
+            f"{path}: `imports:` and `tables:` need a project (a {PRESENTATIONS_DIR}/ "
+            "folder next to manifest.yaml): components read them through the "
+            "`@project` alias, which a single-deck repo doesn't have."
+        )
+    for table in tables.values():
+        if table.format not in ("csv", "tsv", "markdown"):
+            raise ManifestError(
+                f"table {table.key!r}: format {table.format!r} can't be shown in a "
+                "deck or a post (csv, tsv and markdown can)"
+            )
     outputs: dict[str, Output] = {}
     output_defaults: dict[str, dict[str, Any]] = {}
 
@@ -491,6 +589,11 @@ def load_manifest(root: Path) -> Manifest:
         variables=variables,
         scenes=scenes,
         figures=figures,
+        tables=tables,
+        imported_figures=imported_figures,
+        import_sources=import_sources,
+        has_imports=bool(raw.get("imports")),
+        raw=raw,
         outputs=outputs,
         math=MathConfig.from_raw(raw.get("math")),
         bibliography=BibliographyConfig.from_raw(raw.get("bibliography")),

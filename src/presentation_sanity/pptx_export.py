@@ -224,6 +224,13 @@ def export_pptx(
         raise RuntimeError(f"deck entry {entry!r} not found at {manifest_md}")
 
     manifest = _load_manifest_safe(root)
+    if manifest is not None:
+        # The PNG export below runs Slidev directly; it needs the imported
+        # variables, figures and tables in place like any other deck run.
+        from . import resolved
+
+        resolved.check_slidev_alias(manifest)
+        resolved.sync(manifest)
     frontmatters = parse_slide_frontmatters(manifest_md.read_text())
     n_slides = len(frontmatters)
 
@@ -304,4 +311,6 @@ def _load_manifest_safe(root: Path) -> Manifest | None:
     try:
         return load_manifest(root)
     except ManifestError:
+        if (root / "manifest.yaml").is_file():
+            raise  # a manifest that is there but wrong (a broken import, say)
         return None

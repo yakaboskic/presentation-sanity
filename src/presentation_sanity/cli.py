@@ -173,6 +173,12 @@ def cmd_dev(args: argparse.Namespace) -> int:
             project = load_project(root)
             presentation, output = pick_one(project, args.target, cwd)
             print(f"  dev {presentation.id}:{output.key} ({output.engine})")
+            from . import resolved
+
+            if resolved.needs_resolved(project.manifest):
+                # Keep hot reload: an edit to manifest.yaml, or to a manifest
+                # it imports from, is re-resolved while the server runs.
+                resolved.watch(lambda: load_project(root).manifest, project.manifest)
             if output.engine == "vitepress":
                 vitepress.dev(
                     project.manifest, output, presentation=presentation,

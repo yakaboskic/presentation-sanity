@@ -1,0 +1,21 @@
+metadata:
+  title: "A paper that imports"
+  authors:
+    - name: "Ada"
+sections:
+  - docs/intro.md
+
+imports:
+  - from: ../../../shared
+    variables: [cohort_size, effect_size, study_name]
+    figures: [study_design]
+    tables: all
+  - from: ../../../talks          # a presentation-sanity project
+    variables: {TALK_COUNT: talk_count}
+    figures: [pipeline]
+
+variables:
+  LOCAL_N: 42
+
+figures:
+  local_fig: {}

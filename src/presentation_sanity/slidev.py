@@ -19,6 +19,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from . import resolved
 from .manifest import Manifest, Output
 
 # Default build-output directory for a manifest that predates `outputs:`.
@@ -114,6 +115,10 @@ def _prepare(manifest: Manifest, output: Output) -> Path:
     _check_node_modules(root)
     _check_entry(root, output)
     check_shared_addon(manifest)
+    # Imported variables, figures and tables: refuse to run a deck that can't
+    # see them, then put them where the components read.
+    resolved.check_slidev_alias(manifest)
+    resolved.sync(manifest)
     return root
 
 

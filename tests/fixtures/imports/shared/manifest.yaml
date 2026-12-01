@@ -1,0 +1,45 @@
+# Every shape a variable can take. Both tools must read each one the same way.
+variables:
+  cohort_size:                 # flat provenance, the way presentation-sanity writes it
+    value: 12453
+    format: ","
+    description: "Participants after QC filtering"
+    source: "data/results.csv"
+    command: "python scripts/qc.py"
+    updated: "2026-09-30"
+  effect_size:                 # nested provenance, the way document-sanity writes it
+    value: 0.342
+    format: ".2f"
+    provenance:
+      description: "Standardized effect size"
+      data:
+        - "data/results.csv"
+        - "data/cohort_metadata.tsv"
+      command: "python scripts/effect_size.py"
+      updated: 2026-09-30      # a bare YAML date
+  study_name: "DECODE"         # bare scalar
+  n_sites: 7                   # bare number
+  mixed:                       # nested wins per field, flat fills the rest
+    value: 3
+    description: "flat description"
+    source: "flat.csv"
+    provenance:
+      description: "nested description"
+  no_value:                    # a mapping without `value`: not importable
+    description: "nothing to show"
+
+figures:
+  study_design:                # files in figures/study_design/
+    width: "0.8\\textwidth"
+    provenance:
+      description: "Study design overview"
+      command: "python scripts/design.py"
+
+tables:
+  cohort:
+    source: tables/cohort.csv
+    format: csv
+    provenance:
+      description: "Cohort characteristics"
+  sites:                       # format taken from the extension
+    source: tables/sites.tsv

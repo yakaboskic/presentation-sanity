@@ -18,6 +18,33 @@ variables:
     updated: "2026-04-29"
 ```
 
+## Imports: one number, several places
+
+When the paper, another talk or a shared folder already declares the number
+(or figure, or table), import it; never retype it:
+
+```yaml
+imports:
+  - from: ../shared                   # a folder with manifest.yaml, or a YAML file
+    variables: [cohort_size]          # or `all`, or {local_name: name_there}
+    figures: [study_design]           # → <FigureImage figure="study_design" />
+    tables: all                       # → <DataTable table="cohort" />
+```
+
+`from` is relative to ROOT `manifest.yaml`; it can also be a document-sanity
+document (`../docs/src/manuscript`). Imported names are used exactly like
+local ones. A name defined both here and there is an error, so move the
+definition, don't copy it; to keep both, import under another name. An import
+that doesn't resolve stops `build`, `dev` and `check` with the reason. Before
+adding a variable, look in the manifests this one imports from.
+
+A data table of this project's own goes under `tables:` (`source:` a csv, tsv
+or markdown file) and renders with `<DataTable table="key" />`.
+
+If a command says `shared/vite.config.ts` doesn't point decks at the resolved
+manifest, the project's Vue layer predates imports: follow "A project made
+before v0.5.0" in the presentation-sanity README.
+
 ## Rules
 
 - **Never invent provenance.** If the user gives a number without saying
@@ -38,6 +65,7 @@ variables:
 
 ## Check
 
-`uv run presentation-sanity check` flags every `<DataValue var="…">` whose key
-isn't declared, and suggests the closest key. In the browser, a missing key
+`uv run presentation-sanity check` flags every `<DataValue var="…">` (and
+`<DataTable table="…">`) whose key isn't declared or imported, and suggests
+the closest key. In the browser, a missing key
 renders as `??key??` instead of a number.

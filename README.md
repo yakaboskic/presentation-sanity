@@ -184,6 +184,48 @@ bibliography:
 
 Provenance fields (`description`, `source`, `data`, `command`, `updated`) are **informational**: they appear in the provenance panel but are never executed, which keeps the build hermetic.
 
+## Imports and tables
+
+A project manifest can take variables, figures and tables from another manifest, so a talk and the paper behind it quote one number:
+
+```yaml
+imports:
+  - from: ../shared                   # a folder holding manifest.yaml, or a YAML file
+    variables: [cohort_size]          # `all`, a list, or {local_name: name_there}
+    figures: [study_design]
+    tables: all
+  - from: ../docs/src/manuscript      # a document-sanity document
+    variables: {paper_n: NUM_SAMPLES}
+
+tables:                               # or declare a data table here
+  sites:
+    source: "tables/sites.csv"        # csv, tsv or a markdown pipe table
+```
+
+```markdown
+The cohort has <DataValue var="cohort_size" /> participants.
+
+<FigureImage figure="study_design" />
+
+<DataTable table="cohort" caption="Cohort characteristics." />
+```
+
+`from` is relative to `manifest.yaml` and can be a shared folder, a [document-sanity](https://github.com/yakaboskic/document-sanity) document or another presentation project. document-sanity reads the same `imports:` block the same way ([the full rules](https://github.com/yakaboskic/document-sanity/blob/main/docs/imports.md)), and both tools read a variable's provenance either flat, as above, or nested under `provenance:`.
+
+- **An import resolves or the command stops.** A missing target or name, a name that is also defined here, a variable with no `value`, a figure with no file: `build`, `dev`, `export` and `check` all fail with the reason. Nothing renders as `??key??`.
+- **Figures** come as finished files (`figures/<id>/<id>.svg` over there, or what another presentation exported to its `public/figures/`). The best web format (svg, then png, jpg, gif, webp) is copied to `public/figures/<key>.<ext>` on every run, `--skip-figures` included, and `<FigureImage>` takes the extension from the manifest.
+- **Tables** are read at build time; a deck and a document that import the same file show the same cells.
+- **A source with `metadata.notice`** (a document marked CUI, say) is refused unless the import says `allow_notice: true`: a published deck would carry its contents past document-sanity's own check.
+
+Components read `manifest.yaml` at build time, so with imports or tables presentation-sanity writes the resolved manifest to `.cache/manifest.yaml` before each run and both engines read that instead. During `dev`, an edit to `manifest.yaml` or to a manifest it imports from is picked up while the server runs. A project with neither block is untouched.
+
+<details>
+<summary><b>A project made before v0.5.0</b></summary>
+
+The Vue layer in `shared/` belongs to the project, so an older one can't see imports until three files are brought over from the [current template](https://github.com/yakaboskic/presentation-sanity-template/tree/main/shared): `shared/vite.config.ts` (the alias that points decks at the resolved manifest), `shared/components/FigureImage.vue` (takes the extension from the manifest) and `shared/components/DataTable.vue` (new). `ProvenancePanel.vue` adds the "imported from" line. `check` and every deck command say so when the alias is missing, instead of building slides that show `??key??`.
+
+</details>
+
 ## Writing
 
 **A number with its provenance**, identical in both outputs:
@@ -212,7 +254,7 @@ Both read `public/manim/one_source.webm` plus the last-frame poster `build-manim
 > [!TIP]
 > Keep a component tag off the *start* of a line. markdown-it reads a line beginning with `<Tag` as an HTML block and closes the paragraph around it; `check` warns when it finds one.
 
-**Figures** from Excalidraw: `<FigureImage figure="pipeline" />`. **Citations:** `\cite{key}` and `\bibliography`, [below](#citations).
+**Figures** from Excalidraw (or [imported](#imports-and-tables)): `<FigureImage figure="pipeline" />`. **Tables:** `<DataTable table="cohort" />`. **Citations:** `\cite{key}` and `\bibliography`, [below](#citations).
 
 <details>
 <summary><b>Math</b></summary>

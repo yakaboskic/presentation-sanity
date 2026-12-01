@@ -28,6 +28,7 @@ from importlib import resources
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from . import resolved
 from .bibliography import Bibliography, load_bibliography
 from .manifest import PRESENTATIONS_DIR, Manifest, Output
 
@@ -324,12 +325,25 @@ def _component_dirs(manifest: Manifest, presentation: "Presentation | None") -> 
     return [root / "shared" / "components", presentation.dir / "components"]
 
 
-def _aliases(manifest: Manifest, presentation: "Presentation | None") -> dict[str, str]:
-    """Import aliases for components; a single subject keeps relative imports."""
+def _aliases(
+    manifest: Manifest, presentation: "Presentation | None"
+) -> dict[str, str] | list[dict[str, str]]:
+    """Import aliases for components; a single subject keeps relative imports.
+
+    With imports or tables, `@project/manifest.yaml` points at the resolved
+    manifest (see resolved.py). That alias has to be tried before `@project`,
+    so the list form is used: Vite takes the first entry that matches.
+    """
     if presentation is None:
         return {}
     root = manifest.root
-    return {"@project": str(root), "@shared": str(root / "shared")}
+    aliases = {"@project": str(root), "@shared": str(root / "shared")}
+    if not resolved.needs_resolved(manifest):
+        return aliases
+    return [
+        {"find": "@project/manifest.yaml", "replacement": str(resolved.resolved_path(manifest))},
+        *({"find": find, "replacement": to} for find, to in aliases.items()),
+    ]
 
 
 def _stylesheets(manifest: Manifest, presentation: "Presentation | None") -> list[Path]:
@@ -359,6 +373,9 @@ def scaffold(
     config_dir = vitepress_root(manifest, presentation) / CONFIG_DIR
     theme_dir = config_dir / "theme"
     theme_dir.mkdir(parents=True, exist_ok=True)
+
+    # Imported variables, figures and tables, where components will read them.
+    resolved.sync(manifest, verbose=verbose)
 
     config = build_config(manifest, output, base=base, presentation=presentation)
 

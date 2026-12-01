@@ -281,6 +281,13 @@ def build_project(
         f"{len(manifest.variables)} variables, {len(manifest.scenes)} scenes, "
         f"{len(manifest.figures)} figures — building {len(pairs)} output(s)"
     )
+    imported = sum(1 for v in manifest.variables.values() if v.origin)
+    if manifest.has_imports:
+        print(
+            f"  imports: {imported} variables, {len(manifest.imported_figures)} figures, "
+            f"{sum(1 for t in manifest.tables.values() if t.origin)} tables "
+            f"from {len(manifest.import_sources)} manifest(s)"
+        )
     if not pairs:
         print(
             "  nothing to build — add a presentation with "

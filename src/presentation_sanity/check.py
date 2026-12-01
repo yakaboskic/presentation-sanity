@@ -6,7 +6,9 @@ against the project manifest, without running Slidev or VitePress:
 - `<DataValue var="…">`               → `variables:`
 - `layout: manim` + `scene:` (decks),
   `<ManimFigure scene="…">` (blogs)    → `scenes:`, rendered in public/manim/
-- `<FigureImage figure="…">`          → `figures:`, exported to public/figures/
+- `<FigureImage figure="…">`          → `figures:` (exported to public/figures/)
+                                         or a figure brought in by `imports:`
+- `<DataTable table="…">`             → `tables:`, local or imported
 - `\\cite{…}` and friends               → the keys in `bibliography.sources`
 
 An unknown reference is an error (the page would show `??key??` or `[?key]`).
@@ -24,6 +26,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import resolved
 from .bibliography import parse_bibtex
 from .manifest import Manifest
 from .markdown_meta import split_slides, frontmatter
@@ -32,6 +35,7 @@ _ATTR = r"<{tag}\b[^>]*?(?<![:\w-]){attr}\s*=\s*[\"']([^\"']+)[\"']"
 DATAVALUE = re.compile(_ATTR.format(tag="DataValue", attr="var"))
 MANIMFIGURE = re.compile(_ATTR.format(tag="ManimFigure", attr="scene"))
 FIGUREIMAGE = re.compile(_ATTR.format(tag="FigureImage", attr="figure"))
+DATATABLE = re.compile(_ATTR.format(tag="DataTable", attr="table"))
 # The commands the blog's markdown-it rule understands (assets/vitepress/config.mts).
 CITE = re.compile(r"\\(?:cite|citep|citealp|citet|citealt|nocite)\s*(?:\[[^\]]*\])?\{([^}]*)\}")
 INLINE_START = re.compile(r"<(DataValue|FigureImage)\b[^>]*>?")
@@ -125,10 +129,45 @@ def _slide_scenes(text: str) -> list[tuple[str, int]]:
     return found
 
 
+def _vue_layer_findings(manifest: Manifest, uses_tables: bool) -> list[str]:
+    """What an older project's shared/ Vue layer can't do with imports and tables.
+
+    `shared/` belongs to the project, so a project made before imports existed
+    keeps its old components. The references would resolve here while the page
+    printed `??key??`; say so instead of passing.
+    """
+    if not resolved.needs_resolved(manifest):
+        return []
+    found = []
+    shared = manifest.root / "shared"
+    try:
+        resolved.check_slidev_alias(manifest)
+    except Exception as e:  # ManifestError, with the fix in its text
+        found.append(str(e))
+    if uses_tables and not (shared / "components" / "DataTable.vue").is_file():
+        found.append(
+            "<DataTable> is used, but shared/components/DataTable.vue doesn't exist: "
+            "copy it from the current template"
+        )
+    figure_image = shared / "components" / "FigureImage.vue"
+    other = sorted(
+        key for key in manifest.imported_figures
+        if resolved.imported_figure_file(manifest, key).suffix.lower() != ".svg"
+    )
+    if other and figure_image.is_file() and "manifest" not in figure_image.read_text(encoding="utf-8"):
+        found.append(
+            f"imported figure(s) {', '.join(other)} are not SVG, and this project's "
+            "shared/components/FigureImage.vue assumes .svg: copy the current "
+            "template's FigureImage.vue, or pass format=\"png\" on each tag"
+        )
+    return found
+
+
 def check_documents(manifest: Manifest, docs: list[tuple[Path, bool]]) -> Report:
     """Check `docs` — (path, is_deck) pairs — against `manifest`."""
     report = Report(documents=len(docs))
     bib = _bib_keys(manifest)
+    uses_tables = False
     used_scenes: dict[str, tuple[Path, int]] = {}
     used_figures: dict[str, tuple[Path, int]] = {}
 
@@ -155,11 +194,21 @@ def check_documents(manifest: Manifest, docs: list[tuple[Path, bool]]) -> Report
                 used_scenes.setdefault(key, (path, line))
         for m in FIGUREIMAGE.finditer(text):
             key, line = m.group(1), _line(text, m.start())
+            if key in manifest.imported_figures:
+                continue  # a finished file; the import already proved it exists
             if key not in manifest.figures:
+                known = [*manifest.figures, *manifest.imported_figures]
                 err(path, line, f"<FigureImage figure=\"{key}\">: not declared under `figures:`"
-                    + _hint(key, list(manifest.figures)))
+                    " (or imported)" + _hint(key, known))
             else:
                 used_figures.setdefault(key, (path, line))
+        for m in DATATABLE.finditer(text):
+            uses_tables = True
+            key = m.group(1)
+            if key not in manifest.tables:
+                err(path, _line(text, m.start()),
+                    f"<DataTable table=\"{key}\">: no table `{key}` in manifest.yaml"
+                    " (or imported)" + _hint(key, list(manifest.tables)))
         for m in CITE.finditer(text):
             line = _line(text, m.start())
             if is_deck:
@@ -178,6 +227,9 @@ def check_documents(manifest: Manifest, docs: list[tuple[Path, bool]]) -> Report
             report.warnings.append(Finding(
                 path, line, f"<{tag}> starts a line, so markdown-it splits the paragraph "
                 "there — move the tag off the start of the line"))
+
+    for message in _vue_layer_findings(manifest, uses_tables):
+        report.errors.append(Finding(manifest.root / "manifest.yaml", 1, message))
 
     for key, (path, line) in used_scenes.items():
         scene = manifest.scenes[key]

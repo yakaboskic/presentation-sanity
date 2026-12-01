@@ -1,0 +1,21 @@
+{
+  "shared_variables": {
+    "cohort_size": {"value": 12453, "format": ",", "provenance": {"description": "Participants after QC filtering", "source": "data/results.csv", "command": "python scripts/qc.py", "updated": "2026-09-30"}},
+    "effect_size": {"value": 0.342, "format": ".2f", "provenance": {"description": "Standardized effect size", "data": ["data/results.csv", "data/cohort_metadata.tsv"], "command": "python scripts/effect_size.py", "updated": "2026-09-30"}},
+    "study_name": {"value": "DECODE", "format": null, "provenance": {}},
+    "n_sites": {"value": 7, "format": null, "provenance": {}},
+    "mixed": {"value": 3, "format": null, "provenance": {"description": "nested description", "source": "flat.csv"}}
+  },
+  "paper": {
+    "variables": {"cohort_size": 12453, "effect_size": 0.342, "study_name": "DECODE", "TALK_COUNT": 3},
+    "origins": {"cohort_size": "../../../shared/manifest.yaml", "TALK_COUNT": "../../../talks/manifest.yaml"},
+    "figures": {"study_design": ["png", "svg"], "pipeline": ["png"]},
+    "tables": {"cohort": "csv", "sites": "tsv"}
+  },
+  "talks": {
+    "variables": {"cohort_size": 12453, "effect_size": 0.342, "paper_n": 42},
+    "origins": {"cohort_size": "../shared/manifest.yaml", "paper_n": "../paper/src/manuscript/manifest.yaml"},
+    "figures": {"study_design": ["png", "svg"], "local_fig": ["png"]},
+    "tables": {"cohort": "csv"}
+  }
+}
